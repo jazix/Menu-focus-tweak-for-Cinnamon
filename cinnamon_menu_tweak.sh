@@ -7,16 +7,15 @@ if [ ! -f "$BACKUP_PATH" ]; then
   echo "saving backup to: $BACKUP_PATH"
   sudo cp $FILE_PATH $BACKUP_PATH
 else 
-  echo "backup arleady exists"
+  echo "backup already exists"
 fi
 
 line_num=0
 found=0
 depth=0
-error=0
 
 # find the last line containing "return" in _onEventCapture()
-# and swap it to "return false"
+# and swap it to "return false" only for non-keyboard events
 while IFS= read -r line; do
   line_num=$((line_num + 1))
 
@@ -48,7 +47,8 @@ while [ $line_num -gt 0 ]; do
 
   case "$line" in
     *'return'*)
-      sudo sed -i "${line_num}s/.*/        return false; \/\/changed from: true/" "$FILE_PATH"
+      # Only return false for non-keyboard events, so typing in search still works
+      sudo sed -i "${line_num}s/.*/        let evtype = event.type(); return (evtype === Clutter.EventType.KEY_PRESS || evtype === Clutter.EventType.KEY_RELEASE) ? true : false; \/\/changed from: true/" "$FILE_PATH"
       break
       ;;
   esac
@@ -56,7 +56,7 @@ while [ $line_num -gt 0 ]; do
   line_num=$((line_num - 1))
 done
 
-# swap "this._eventIsOnActiveMenu(event)"" to "event.get_source().get_style_class_name != undefined"
+# swap "this._eventIsOnActiveMenu(event)" to allow panel element clicks
 sudo sed -i 's/let activeMenuContains = this._eventIsOnActiveMenu(event);/let activeMenuContains = event.get_source().get_style_class_name != undefined; \/\/changed from: this._eventIsOnActiveMenu(event)/' "$FILE_PATH"
 
 if [ $? -ne 0 ]; then
